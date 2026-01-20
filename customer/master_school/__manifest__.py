@@ -16,7 +16,9 @@
         'security/ir.model.access.csv',
         'views/student_views.xml',
         'views/student_menu.xml',
-
+        'views/major_views.xml',
+        'views/major_menu.xml',
+        'views/school_year_views.xml',
     ],
     'installable': True,
     'application': True,

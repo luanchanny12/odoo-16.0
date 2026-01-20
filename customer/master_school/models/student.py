@@ -1,6 +1,6 @@
 from odoo import models, fields, api
 from datetime import date
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
 
 class Student(models.Model):
@@ -47,7 +47,8 @@ class Student(models.Model):
     )
 
     # TASK SAU: chuyển sang model major
-    major = fields.Char(
+    major_id = fields.Many2one(
+        'x.major',
         string='Ngành học',
         required=True
     )
@@ -59,10 +60,21 @@ class Student(models.Model):
         [
             ('studying', 'Đang học'),
             ('paused', 'Tạm nghỉ'),
-            ('graduated', 'Tốt nghiệp')
+            ('graduated', 'Tốt nghiệp'),
+            ('dropped', 'Bỏ học')
         ],
         string='Trạng thái',
-        default='studying'
+        default='studying',
+        tracking=True
+        # tracking này là sau để làm log xem ai thay đôiỉ trạng thái
+    )
+
+    school_year_id = fields.Many2one(
+        'x.school.year',
+        string='Niên khóa',
+        required=True,
+        ondelete='restrict',
+        domain="[('active','=',True), ('major_id','=',major_id)]"
     )
 
     # =====================
@@ -124,3 +136,76 @@ class Student(models.Model):
 
         for rec in self:
             rec.state = 'paused'
+
+    def action_create_website_user(self):
+        if not self.env.user.has_group('base.group_system'):
+            raise AccessError("Chỉ quản trị viên mới được tạo tài khoản sinh viên.")
+
+        User = self.env['res.users'].sudo()
+
+        portal_group = self.env.ref('base.group_portal')
+        student_group = self.env.ref('master_school.group_student')
+
+        for student in self:
+            if student.user_id:
+                continue
+
+            user = User.create({
+                'name': student.name,
+                'login': student.email,
+                'password': student.student_code,
+                'groups_id': [(6, 0, [
+                    portal_group.id,  # ⭐ BẮT BUỘC
+                    student_group.id
+                ])],
+            })
+
+            student.user_id = user.id
+
+    def action_remove_website_user(self):
+        """
+        ADMIN xóa tài khoản website của sinh viên
+        - Xóa res.users
+        - Reset email, student_code để tránh trùng
+        """
+        if not self.env.user.has_group('base.group_system'):
+            raise AccessError("Chỉ quản trị viên mới được xóa tài khoản sinh viên.")
+
+        for student in self:
+            if not student.user_id:
+                continue
+
+            # 1️⃣ XÓA USER WEBSITE
+            student.user_id.sudo().unlink()
+
+            # 2️⃣ RESET DỮ LIỆU NHẠY CẢM
+            student.write({
+                'user_id': False,
+                'email': f"deleted_{student.id}@example.com",
+                'student_code': f"DELETED_{student.id}",
+            })
+
+    def action_check_overdue(self):
+        """
+        Sinh viên quá hạn theo niên khóa
+        """
+        current_year = date.today().year
+
+        for rec in self:
+            if rec.state != 'studying':
+                continue
+
+            if rec.school_year_id.end_year < current_year:
+                rec.state = 'dropped'
+
+    def action_graduate(self):
+        """
+        Admin xác nhận sinh viên tốt nghiệp
+        """
+        if not self.env.user.has_group('base.group_system'):
+            raise AccessError("Chỉ quản trị viên mới được xác nhận tốt nghiệp.")
+
+        for rec in self:
+            if rec.state != 'studying':
+                continue
+            rec.state = 'graduated'

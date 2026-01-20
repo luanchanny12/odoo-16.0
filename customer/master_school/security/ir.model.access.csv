@@ -1,2 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_x_student_admin,x.student.admin,model_x_student,base.group_system,1,1,1,1
+access_x_student_teacher,x.student.teacher,model_x_student,master_school.group_teacher,1,1,0,0
+access_x_major_admin,x.major.admin,model_x_major,base.group_system,1,1,1,1
+access_x_major_readonly,x.major.readonly,model_x_major,master_school.group_teacher,1,0,0,0
+access_x_major_student,x.major.student,model_x_major,master_school.group_student,1,0,0,0
+access_x_school_year_admin,x.school.year admin,model_x_school_year,base.group_system,1,1,1,1

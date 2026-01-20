@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <record id="action_x_major" model="ir.actions.act_window">
+            <field name="name">Ngành học</field>
+            <field name="res_model">x.major</field>
+            <field name="view_mode">tree,form</field>
+        </record>
+
+        <menuitem id="menu_x_major"
+                  name="Ngành học"
+                  parent="menu_master_school"
+                  action="action_x_major"
+                  groups="base.group_system"/>
+    </data>
+</odoo>
